@@ -5,3 +5,10 @@ version = 4
 [[package]]
 name = "loc"
 version = "0.1.0"
+dependencies = [
+ "loc_cli",
+]
+
+[[package]]
+name = "loc_cli"
+version = "0.1.0"

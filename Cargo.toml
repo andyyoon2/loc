@@ -1,8 +1,7 @@
-[package]
-name = "loc"
-version = "0.1.0"
-edition = "2024"
+[workspace]
+resolver = "3"
+members = ["loc"]
 
-[dependencies]
+[workspace.dependencies]
 clap = { version = "4.6.1", features = ["derive"] }
 ignore = "0.4.25"

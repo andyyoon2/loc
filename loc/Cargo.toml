@@ -6,3 +6,4 @@ edition = "2024"
 [dependencies]
 ignore = { workspace = true }
 loc_cli = { path = "../loc_cli" }
+loc_count = { path = "../loc_count" }

@@ -1,25 +1,34 @@
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    fs,
+    io::{self, BufRead, ErrorKind},
+    path::Path,
+    sync::{Arc, LazyLock, Mutex},
+};
 
+static FILETYPE_LABELS: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
+    HashMap::from([
+        ("css", "CSS"),
+        ("html", "HTML"),
+        ("ipynb", "Jupyter Notebook"),
+        ("js", "JavaScript"),
+        ("json", "JSON"),
+        ("jsx", "JavaScript"),
+        ("md", "Markdown"),
+        ("py", "Python"),
+        ("rs", "Rust"),
+        ("tf", "HCL"),
+        ("tfvars", "HCL"),
+        ("toml", "TOML"),
+        ("ts", "TypeScript"),
+        ("tsx", "TypeScript"),
+        ("yaml", "YAML"),
+    ])
+});
+
+/// Maps file type -> LOC
 #[derive(Debug)]
-struct FileMapping(HashMap<String, String>);
-
-impl FileMapping {
-    // TODO: Improve this
-    pub fn new() -> Self {
-        let mut map = HashMap::new();
-        map.insert(".py".to_string(), "Python".to_string());
-        map.insert(".js".to_string(), "JavaScript".to_string());
-        map.insert(".jsx".to_string(), "JavaScript".to_string());
-        map.insert(".ts".to_string(), "TypeScript".to_string());
-        map.insert(".tsx".to_string(), "TypeScript".to_string());
-        map.insert(".md".to_string(), "Markdown".to_string());
-        FileMapping(map)
-    }
-}
-
-// Maps file type -> LOC
-#[derive(Debug)]
-pub struct CountStats(pub HashMap<String, u64>);
+pub struct CountStats(pub HashMap<&'static str, u64>);
 
 impl CountStats {
     pub fn new() -> Self {
@@ -28,10 +37,34 @@ impl CountStats {
     }
 }
 
-pub fn count() {}
+pub fn count(path: &Path, stats: Arc<Mutex<CountStats>>) -> io::Result<()> {
+    let label = get_filetype_label(path)
+        .ok_or(io::Error::new(ErrorKind::Other, "Filetype not supported"))?;
 
-pub fn add(left: u64, right: u64) -> u64 {
-    left + right
+    // Count lines
+    let bytes = fs::read(path)?;
+    let mut count = 0;
+    for _ in io::Cursor::new(bytes).lines() {
+        count += 1;
+    }
+    // println!("{} ({}): {}", path.display(), label, count);
+
+    // Save the count
+    let stats = &mut stats.lock().unwrap().0; // TODO: Don't panic
+    let curr_count = stats.get(&label).unwrap_or(&0);
+    stats.insert(&label, *curr_count + count);
+
+    Ok(())
+}
+
+// TODO Improve module organization
+fn get_filetype_label(path: &Path) -> Option<&'static str> {
+    let ext = path.extension()?.to_str()?;
+    // println!("Path:{}, Extension:{}", path.display(), ext);
+    if FILETYPE_LABELS.contains_key(ext) {
+        return FILETYPE_LABELS.get(ext).copied();
+    }
+    None
 }
 
 #[cfg(test)]
@@ -40,7 +73,7 @@ mod tests {
 
     #[test]
     fn it_works() {
-        let result = add(2, 2);
-        assert_eq!(result, 4);
+        // let result = add(2, 2);
+        // assert_eq!(result, 4);
     }
 }

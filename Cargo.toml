@@ -3,5 +3,6 @@ resolver = "3"
 members = ["loc_cli","loc", "loc_count"]
 
 [workspace.dependencies]
+anyhow = "1.0.102"
 clap = { version = "4.6.1", features = ["derive"] }
 ignore = "0.4.25"

@@ -1,9 +1,13 @@
+use anyhow::{Result, anyhow};
 use std::{
     collections::HashMap,
     fs,
     io::{self, BufRead, ErrorKind},
     path::Path,
-    sync::{Arc, LazyLock, Mutex},
+    sync::{
+        self, Arc, LazyLock, Mutex,
+        mpsc::{SendError, Sender},
+    },
 };
 
 static FILETYPE_LABELS: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
@@ -28,7 +32,7 @@ static FILETYPE_LABELS: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
 
 /// Maps file type -> LOC
 #[derive(Debug)]
-pub struct CountStats(pub HashMap<&'static str, u64>);
+pub struct CountStats(pub HashMap<&'static str, u32>);
 
 impl CountStats {
     pub fn new() -> Self {
@@ -37,9 +41,9 @@ impl CountStats {
     }
 }
 
-pub fn count(path: &Path, stats: Arc<Mutex<CountStats>>) -> io::Result<()> {
-    let label = get_filetype_label(path)
-        .ok_or(io::Error::new(ErrorKind::Other, "Filetype not supported"))?;
+// pub fn count(path: &Path, stats: Arc<Mutex<CountStats>>) -> io::Result<()> {
+pub fn count(path: &Path, tx: &Sender<(&'static str, u32)>) -> Result<()> {
+    let label = get_filetype_label(path).ok_or(anyhow!("Filetype not supported"))?;
 
     // Count lines
     let bytes = fs::read(path)?;
@@ -49,10 +53,12 @@ pub fn count(path: &Path, stats: Arc<Mutex<CountStats>>) -> io::Result<()> {
     }
     // println!("{} ({}): {}", path.display(), label, count);
 
-    // Save the count
-    let stats = &mut stats.lock().unwrap().0; // TODO: Don't panic
-    let curr_count = stats.get(&label).unwrap_or(&0);
-    stats.insert(&label, *curr_count + count);
+    // // Save the count
+    // let stats = &mut stats.lock().unwrap().0; // TODO: Don't panic
+    // let curr_count = stats.get(&label).unwrap_or(&0);
+    // stats.insert(&label, *curr_count + count);
+
+    tx.send((label, count))?;
 
     Ok(())
 }

@@ -1,8 +1,8 @@
 use anyhow::{Result, anyhow};
 use std::{
     collections::HashMap,
-    fs,
-    io::{self, BufRead, ErrorKind},
+    fs::{self, File},
+    io::{self, BufRead, BufReader, ErrorKind, Read},
     path::Path,
     sync::{
         self, Arc, LazyLock, Mutex,
@@ -41,17 +41,48 @@ impl CountStats {
     }
 }
 
+pub fn count_lines(path: &Path) -> io::Result<u64> {
+    let file = File::open(path)?;
+    let mut reader = BufReader::new(file);
+
+    let mut buf = [0u8; 64 * 1024];
+    let mut lines = 0u64;
+    let mut file_has_contents = false;
+    let mut is_last_byte_newline = false;
+
+    // Count number of newlines in the file
+    loop {
+        let n = reader.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+
+        file_has_contents = true;
+        lines += buf.iter().filter(|&&b| b == b'\n').count() as u64;
+        is_last_byte_newline = buf[n - 1] == b'\n';
+    }
+
+    // Account for files not ending in newline
+    if file_has_contents && !is_last_byte_newline {
+        lines += 1;
+    }
+
+    Ok(lines)
+}
+
 // pub fn count(path: &Path, stats: Arc<Mutex<CountStats>>) -> io::Result<()> {
-pub fn count(path: &Path, tx: &Sender<(&'static str, u32)>) -> Result<()> {
+pub fn count(path: &Path, tx: &Sender<(&'static str, u64)>) -> Result<()> {
     let label = get_filetype_label(path).ok_or(anyhow!("Filetype not supported"))?;
 
-    // Count lines
-    let bytes = fs::read(path)?;
-    let mut count = 0;
-    for _ in io::Cursor::new(bytes).lines() {
-        count += 1;
-    }
-    // println!("{} ({}): {}", path.display(), label, count);
+    let count = count_lines(path)?;
+
+    // // Count lines
+    // let bytes = fs::read(path)?;
+    // let mut count = 0;
+    // for _ in io::Cursor::new(bytes).lines() {
+    //     count += 1;
+    // }
+    // // println!("{} ({}): {}", path.display(), label, count);
 
     // // Save the count
     // let stats = &mut stats.lock().unwrap().0; // TODO: Don't panic

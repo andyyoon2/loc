@@ -15,7 +15,7 @@ fn main() {
 fn run(path: Option<String>) {
     let path = path.unwrap_or("./".to_string());
     // let stats = Arc::new(Mutex::new(CountStats::new()));
-    let mut stats: HashMap<&'static str, u32> = HashMap::new();
+    let mut stats: HashMap<&'static str, u64> = HashMap::new();
     let (tx, rx) = mpsc::channel();
 
     WalkBuilder::new(&path)

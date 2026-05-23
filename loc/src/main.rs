@@ -20,7 +20,11 @@ fn run(path: Option<String>) {
         .run(|| {
             let tx = tx.clone();
             Box::new(move |entry_result| {
-                if let Ok(entry) = entry_result {
+                if let Ok(entry) = entry_result
+                    && let Some(file_type) = entry.file_type()
+                    // Exclude dirs and symlinks
+                    && file_type.is_file()
+                {
                     let path = entry.into_path();
                     match count(&path) {
                         Ok(count) => {
@@ -28,7 +32,7 @@ fn run(path: Option<String>) {
                                 path.extension()
                                     .unwrap_or_default()
                                     .to_str()
-                                    .unwrap_or("other"),
+                                    .unwrap_or("unknown"),
                             );
                             // TODO: Handle error
                             let _ = tx.send((label, count));
@@ -44,12 +48,17 @@ fn run(path: Option<String>) {
         });
 
     drop(tx);
+
+    // Aggregate
     for (label, count) in rx {
         let curr_count = stats.get(&label).unwrap_or(&0);
         stats.insert(label, curr_count + count);
     }
 
-    for (key, val) in stats.iter() {
+    // Print results
+    let mut entries: Vec<(&String, &u64)> = stats.iter().collect();
+    entries.sort_by_key(|(_, v)| **v);
+    for (key, val) in entries.iter().rev() {
         println!("{}: {}", key, val);
     }
 }

@@ -1,13 +1,10 @@
 use anyhow::{Result, anyhow};
 use std::{
     collections::HashMap,
-    fs::{self, File},
-    io::{self, BufRead, BufReader, ErrorKind, Read},
+    fs::File,
+    io::{self, BufReader, Read},
     path::Path,
-    sync::{
-        self, Arc, LazyLock, Mutex,
-        mpsc::{SendError, Sender},
-    },
+    sync::{LazyLock, mpsc::Sender},
 };
 
 static FILETYPE_LABELS: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
@@ -33,6 +30,12 @@ static FILETYPE_LABELS: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
 /// Maps file type -> LOC
 #[derive(Debug)]
 pub struct CountStats(pub HashMap<&'static str, u32>);
+
+impl Default for CountStats {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 impl CountStats {
     pub fn new() -> Self {
@@ -67,26 +70,12 @@ pub fn count_lines<R: Read>(mut reader: R) -> io::Result<u64> {
     Ok(lines)
 }
 
-// pub fn count(path: &Path, stats: Arc<Mutex<CountStats>>) -> io::Result<()> {
 pub fn count(path: &Path, tx: &Sender<(&'static str, u64)>) -> Result<()> {
     let label = get_filetype_label(path).ok_or(anyhow!("Filetype not supported"))?;
     let file = File::open(path)?;
     let reader = BufReader::new(file);
 
     let count = count_lines(reader)?;
-
-    // // Count lines
-    // let bytes = fs::read(path)?;
-    // let mut count = 0;
-    // for _ in io::Cursor::new(bytes).lines() {
-    //     count += 1;
-    // }
-    // // println!("{} ({}): {}", path.display(), label, count);
-
-    // // Save the count
-    // let stats = &mut stats.lock().unwrap().0; // TODO: Don't panic
-    // let curr_count = stats.get(&label).unwrap_or(&0);
-    // stats.insert(&label, *curr_count + count);
 
     tx.send((label, count))?;
 

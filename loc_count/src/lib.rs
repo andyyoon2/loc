@@ -41,10 +41,7 @@ impl CountStats {
     }
 }
 
-pub fn count_lines(path: &Path) -> io::Result<u64> {
-    let file = File::open(path)?;
-    let mut reader = BufReader::new(file);
-
+pub fn count_lines<R: Read>(mut reader: R) -> io::Result<u64> {
     let mut buf = [0u8; 64 * 1024];
     let mut lines = 0u64;
     let mut file_has_contents = false;
@@ -58,7 +55,7 @@ pub fn count_lines(path: &Path) -> io::Result<u64> {
         }
 
         file_has_contents = true;
-        lines += buf.iter().filter(|&&b| b == b'\n').count() as u64;
+        lines += buf[..n].iter().filter(|&&b| b == b'\n').count() as u64;
         is_last_byte_newline = buf[n - 1] == b'\n';
     }
 
@@ -73,8 +70,10 @@ pub fn count_lines(path: &Path) -> io::Result<u64> {
 // pub fn count(path: &Path, stats: Arc<Mutex<CountStats>>) -> io::Result<()> {
 pub fn count(path: &Path, tx: &Sender<(&'static str, u64)>) -> Result<()> {
     let label = get_filetype_label(path).ok_or(anyhow!("Filetype not supported"))?;
+    let file = File::open(path)?;
+    let reader = BufReader::new(file);
 
-    let count = count_lines(path)?;
+    let count = count_lines(reader)?;
 
     // // Count lines
     // let bytes = fs::read(path)?;
@@ -107,10 +106,36 @@ fn get_filetype_label(path: &Path) -> Option<&'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Cursor;
+
+    fn count(input: &[u8]) -> u64 {
+        count_lines(Cursor::new(input)).unwrap()
+    }
 
     #[test]
-    fn it_works() {
-        // let result = add(2, 2);
-        // assert_eq!(result, 4);
+    fn counts_zero_for_empty_input() {
+        assert_eq!(count(b""), 0);
+    }
+
+    #[test]
+    fn counts_multiple_lines() {
+        assert_eq!(count(b"1\n2\n3"), 3);
+    }
+
+    #[test]
+    fn counts_ending_line_without_trailing_newline() {
+        assert_eq!(count(b"one"), 1);
+    }
+
+    #[test]
+    fn counts_ending_line_with_trailing_newline() {
+        assert_eq!(count(b"one\n"), 1);
+    }
+
+    #[test]
+    fn does_not_overcount_lines_on_multiple_buffer_reads() {
+        let mut vec = vec![b'\n'; 64 * 1024];
+        vec.extend(b"\n");
+        assert_eq!(count(&vec), 64 * 1024 + 1);
     }
 }

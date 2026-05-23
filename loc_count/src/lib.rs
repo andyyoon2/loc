@@ -1,48 +1,8 @@
-use anyhow::{Result, anyhow};
 use std::{
-    collections::HashMap,
     fs::File,
     io::{self, BufReader, Read},
     path::Path,
-    sync::{LazyLock, mpsc::Sender},
 };
-
-static FILETYPE_LABELS: LazyLock<HashMap<&str, &str>> = LazyLock::new(|| {
-    HashMap::from([
-        ("css", "CSS"),
-        ("html", "HTML"),
-        ("ipynb", "Jupyter Notebook"),
-        ("js", "JavaScript"),
-        ("json", "JSON"),
-        ("jsx", "JavaScript"),
-        ("md", "Markdown"),
-        ("py", "Python"),
-        ("rs", "Rust"),
-        ("tf", "HCL"),
-        ("tfvars", "HCL"),
-        ("toml", "TOML"),
-        ("ts", "TypeScript"),
-        ("tsx", "TypeScript"),
-        ("yaml", "YAML"),
-    ])
-});
-
-/// Maps file type -> LOC
-#[derive(Debug)]
-pub struct CountStats(pub HashMap<&'static str, u32>);
-
-impl Default for CountStats {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl CountStats {
-    pub fn new() -> Self {
-        let map = HashMap::new();
-        CountStats(map)
-    }
-}
 
 pub fn count_lines<R: Read>(mut reader: R) -> io::Result<u64> {
     let mut buf = [0u8; 64 * 1024];
@@ -70,26 +30,32 @@ pub fn count_lines<R: Read>(mut reader: R) -> io::Result<u64> {
     Ok(lines)
 }
 
-pub fn count(path: &Path, tx: &Sender<(&'static str, u64)>) -> Result<()> {
-    let label = get_filetype_label(path).ok_or(anyhow!("Filetype not supported"))?;
+pub fn count(path: &Path) -> io::Result<u64> {
     let file = File::open(path)?;
     let reader = BufReader::new(file);
-
-    let count = count_lines(reader)?;
-
-    tx.send((label, count))?;
-
-    Ok(())
+    count_lines(reader)
 }
 
-// TODO Improve module organization
-fn get_filetype_label(path: &Path) -> Option<&'static str> {
-    let ext = path.extension()?.to_str()?;
-    // println!("Path:{}, Extension:{}", path.display(), ext);
-    if FILETYPE_LABELS.contains_key(ext) {
-        return FILETYPE_LABELS.get(ext).copied();
-    }
-    None
+pub fn get_filetype_label(ext: &str) -> String {
+    let label = match ext {
+        "css" => "CSS",
+        "html" => "HTML",
+        "ipynb" => "Jupyter Notebook",
+        "js" => "JavaScript",
+        "json" => "JSON",
+        "jsx" => "JavaScript",
+        "md" => "Markdown",
+        "py" => "Python",
+        "rs" => "Rust",
+        "tf" => "HCL",
+        "tfvars" => "HCL",
+        "toml" => "TOML",
+        "ts" => "TypeScript",
+        "tsx" => "TypeScript",
+        "yaml" => "YAML",
+        _ => ext,
+    };
+    label.to_owned()
 }
 
 #[cfg(test)]

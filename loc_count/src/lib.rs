@@ -36,26 +36,33 @@ pub fn count(path: &Path) -> io::Result<u64> {
     count_lines(reader)
 }
 
-pub fn get_filetype_label(ext: &str) -> String {
+pub fn get_filetype_label(ext: &str) -> Option<String> {
     let label = match ext {
-        "css" => "CSS",
-        "html" => "HTML",
-        "ipynb" => "Jupyter Notebook",
-        "js" => "JavaScript",
-        "json" => "JSON",
-        "jsx" => "JavaScript",
-        "md" => "Markdown",
-        "py" => "Python",
-        "rs" => "Rust",
-        "tf" => "HCL",
-        "tfvars" => "HCL",
-        "toml" => "TOML",
-        "ts" => "TypeScript",
-        "tsx" => "TypeScript",
-        "yaml" => "YAML",
-        _ => ext,
+        "css" => Some("CSS"),
+        "html" => Some("HTML"),
+        "ipynb" => Some("Jupyter Notebook"),
+        "js" => Some("JavaScript"),
+        "json" => Some("JSON"),
+        "jsx" => Some("JavaScript"),
+        "md" => Some("Markdown"),
+        "mdx" => Some("MDX"),
+        "py" => Some("Python"),
+        "rs" => Some("Rust"),
+        "tf" => Some("HCL"),
+        "tfvars" => Some("HCL"),
+        "toml" => Some("TOML"),
+        "ts" => Some("TypeScript"),
+        "tsx" => Some("TypeScript"),
+        "txt" => Some("Text"),
+        "yaml" => Some("YAML"),
+        "jpg" | "jpeg" | "png" | "gif" | "pdf" | "ttf" | "woff" | "woff2" | "otf" | "m4a"
+        | "gz" | "mp3" | "xlsx" | "xls" | "docx" | "doc" => None,
+        _ => Some(ext),
     };
-    label.to_owned()
+    match label {
+        Some(l) => Some(l.to_owned()),
+        None => None,
+    }
 }
 
 #[cfg(test)]

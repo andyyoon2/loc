@@ -28,14 +28,15 @@ fn run(path: Option<String>) {
                     let path = entry.into_path();
                     match count(&path) {
                         Ok(count) => {
-                            let label = get_filetype_label(
+                            if let Some(label) = get_filetype_label(
                                 path.extension()
                                     .unwrap_or_default()
                                     .to_str()
                                     .unwrap_or("unknown"),
-                            );
-                            // TODO: Handle error
-                            let _ = tx.send((label, count));
+                            ) {
+                                // TODO: Handle error
+                                let _ = tx.send((label, count));
+                            }
                         }
                         Err(err) => {
                             // TODO: Collect and report errors
